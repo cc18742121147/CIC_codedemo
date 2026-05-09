@@ -1,4 +1,4 @@
-function [Y,iter] = CIC(X, ind_folds, lambda2, lambda3,lambda4,option)
+function [Y,iter] = CIC(X, ind_folds,lambda1, lambda2, lambda3,option)
 
 tol = 1e-4;
 max_iter = 100;
@@ -7,12 +7,12 @@ rho = 1.1;
 num_view = length(X);
 total_samples = size(ind_folds, 1);
 
-k_idx = cell(num_view, 1);
-m_idx = cell(num_view, 1);
+k_idx = cell(num_view, 1);  % known sample indices
+m_idx = cell(num_view, 1);  % missing sample indices 
 
 for iv = 1:num_view
-    k_idx{iv} = find(ind_folds(:,iv) ~= 0);
-    m_idx{iv} = find(ind_folds(:,iv) == 0);
+    k_idx{iv} = find(ind_folds(:,iv) ~= 0);  % samples existing in this view
+    m_idx{iv} = find(ind_folds(:,iv) == 0);  % samples missing in this view
 end
 
 
@@ -62,13 +62,11 @@ for iter = 1:max_iter
     for iv = 1:num_view
         N1 = X{iv} + C1{iv}/miu;
         Nbu= W{iv}-C2{iv}/miu;
-        Z{iv} = inv(2*lambda4(iv)*eye(size(X{iv},2)) + miu*(X{iv}'*X{iv}+eye(size(X{iv},2)))) *(miu*(X{iv}' * N1+Nbu));
-        % Z{iv} = inv(2*eye(size(X{iv},2)) + miu*(X{iv}'*X{iv}+eye(size(X{iv},2)))) *(miu*(X{iv}' * N1+Nbu));
+        Z{iv} = inv(2*lambda1(iv)*eye(size(X{iv},2)) + miu*(X{iv}'*X{iv}+eye(size(X{iv},2)))) *(miu*(X{iv}' * N1+Nbu));        
     end
 
     % ------------ W{i} --------------
     for iv = 1:num_view
-        % W{iv} = solveW(Z{iv}, H{iv}, C2{iv},lambda1,miu);
         W{iv} = solveW(Z{iv}, H{iv},C2{iv},miu);
     end
 
@@ -93,7 +91,7 @@ for iter = 1:max_iter
         F{iv} = U(:,1:k)*(V(:,1:k))';
     end
 
- % ------------ Y --------------
+    % ------------ Y --------------
     Y_temp = zeros(size(Y)); 
     weight_sum = zeros(size(Y));
     for iv = 1:num_view
@@ -108,7 +106,7 @@ for iter = 1:max_iter
     fenmucishu = weight_sum + nv;
     Y = Y_temp./fenmucishu;
     [tttemp, y_idx] = max(Y, [], 2);
-    Y = full(sparse(1:total_samples, y_idx, ones(total_samples, 1), total_samples, k)); %Ω´œ° Ëæÿ’Û◊™ªØŒ™¬˙¥¢¥Êæÿ’Û
+    Y = full(sparse(1:total_samples, y_idx, ones(total_samples, 1), total_samples, k)); %Â∞ÜÁ®ÄÁñèÁü©ÈòµËΩ¨Âåñ‰∏∫Êª°ÂÇ®Â≠òÁü©Èòµ
 
 
     % ------------ E{i} --------------
@@ -163,25 +161,21 @@ for iter = 1:max_iter
         C5{iv} = C5{iv} + miu*leq5;
         CA3{iv} = C3{iv}(k_idx{iv}, :);
         CB3{iv}(m_idx{iv},:) = C3{iv}(m_idx{iv}, :);
+        stopC{iv} = max([max(max(abs(leq1))),max(max(abs(leq2))),max(max(abs(leq3))),max(max(abs(leq4))),max(max(abs(leq5)))]);
     end
 
-    stopC{iv} = max([max(max(abs(leq1))),max(max(abs(leq2))),max(max(abs(leq3))),max(max(abs(leq4))),max(max(abs(leq5)))]);
-    maxstopC = max(stopC{iv});
-
+    % global convergence check
+    maxstopC = max([stopC{:}]);
     if maxstopC<tol 
         break;
     else
     end
 
     miu = min(miu * rho, 1e10);
-    if maxstopC<tol
-        break;
-    else
-    end
 end
 end
 
-
+% Auxiliary function
 function [E] = solve_l1l2(E, lambda)
 n = size(E, 1);
 for i = 1:n
