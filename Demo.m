@@ -1,8 +1,8 @@
 clc;
 clear;
-rng(42,'twister'); 
 jjj=0;
 
+% ========== 1. Load data ==========
 load('MSRCV1_Per0.9.mat')
 
 X = data;
@@ -13,6 +13,7 @@ ind_folds = ones(total_samples, num_view);
 truthF = truelabel{1};
 numClust = length(unique(truthF));
 
+% ========== 2. Construct missing sample indicator matrix ind_folds ==========
 for iv = 1:num_view
     for i = 1:total_samples
         if all(isnan(data{iv}(:, i)))  
@@ -34,10 +35,10 @@ for iv = 1:num_view
 
 end
 
-%lambda1 = 1;
+lambda1=[1 1 1 1 1 1];     
 lambda2 = 0.0001;
 lambda3 = 0.0001;
-lambda4=[10000 10000 10000 10000 10000 10000];           
+      
 
 lamc= [0.7 0.1 1.9 8 6 4];
 lama = 1;
@@ -58,22 +59,19 @@ for asd=1:num_view
     F_ini{asd}=unif(tempF_ini{asd},viewINI{asd},numClust);
     FFF{asd}=zeros(total_samples, numClust);
     FFF{asd}(k_idx{asd},:)=F_ini{asd};
-    YYY=YYY+(1/lambda4(asd))*FFF{asd};
+    YYY=YYY+(1/lambda1(asd))*FFF{asd};
 end
 
-option.Z_ini=Z_ini;
-option.F_ini=F_ini;
-option.GF=unif(YYY,INI_1,numClust);
+ option.Z_ini=Z_ini;
+ option.F_ini=F_ini;
+ option.GF=unif(YYY,INI_1,numClust);
 
-jjj = jjj + 1;
-t_start = tic;
+ jjj = jjj + 1;
+ t_start = tic;
 
-[preY,iter] = CIC(XX,ind_folds,lambda2,lambda3,lambda4,option);
+ [preY_1,iter] = CIC(XX,ind_folds,lambda1,lambda2,lambda3,option);
 
-MAXiter=1000;
-
-
-
+ MAXiter=1000;
 
  kmeans_avg_iter = 10;  
  ACC = zeros(kmeans_avg_iter, 1);
@@ -84,46 +82,43 @@ MAXiter=1000;
  R_all = zeros(kmeans_avg_iter, 1);
  ARi_all = zeros(kmeans_avg_iter, 1);
  RIi_all = zeros(kmeans_avg_iter, 1);
-% INI = [33 123 221 270 304 352 414];
-% preY = kmeans(preY, numClust,'maxiter',MAXiter,'Start',preY(INI,:),'EmptyAction','singleton');
  for i=1: kmeans_avg_iter
-       %preY = kmeans(F_avg, numClust,'EmptyAction','drop');
-       preY = kmeans(preY, numClust,'EmptyAction','drop');
-       result = ClusteringMeasure(truthF, preY);%调用函数，输出结果ACC MIhat Purity
+       preY = kmeans(preY_1, numClust,'EmptyAction','singleton');
+       result = ClusteringMeasure(truthF, preY);
        [ARi,RIi,MIi,HIi]=RandIndex(truthF,preY);
        [F,P,R] = compute_f(truthF,preY);
-       ACC(i) = result(1);        % ACC
-       NMI(i) = result(2);        % NMI
-       purity(i) = result(3);     % Purity
-       F_all(i) = F;           % F-measure
-       P_all(i) = P;         % Precision
-       R_all(i) = R;            % Recall
-       ARi_all(i) = ARi;         % ARI
-       RIi_all(i) = RIi;         % RII
+       ACC(i)     = result(1);     % ACC
+       NMI(i)     = result(2);     % NMI
+       purity(i)  = result(3);     % Purity
+       F_all(i)   = F;             % F-measure
+       P_all(i)   = P;             % Precision
+       R_all(i)   = R;             % Recall
+       ARi_all(i) = ARi;           % ARI
+       RIi_all(i) = RIi;           % RII
  end
- ACC_fin = mean(ACC);        % 平均ACC
- NMI_fin = mean(NMI);        % 平均NMI
- purity_fin = mean(purity);     % 平均Purity
- F_fin = mean(F_all);    % 平均F-measure
- P_fin = mean(P_all);  % 平均Precision
- R_fin = mean(R_all);     % 平均Recall
- ARi_fin = mean(ARi_all);    % 平均ARI
- RIi_fin = mean(RIi_all);    % 平均RII
+ ACC_fin    = mean(ACC);           % Average ACC
+ NMI_fin    = mean(NMI);           % Average NMI
+ purity_fin = mean(purity);        % Average Purity
+ F_fin      = mean(F_all);         % AverageF-measure
+ P_fin      = mean(P_all);         % AveragePrecision
+ R_fin      = mean(R_all);         % AverageRecall
+ ARi_fin    = mean(ARi_all);       % AverageARI
+ RIi_fin    = mean(RIi_all);       % Average RII
 
  total_time = toc(t_start);
 
- measure(1,jjj)=ACC_fin;
- measure(2,jjj)=NMI_fin;
- measure(3,jjj)=purity_fin;
- measure(4,jjj)=ARi_fin;
- measure(5,jjj)=RIi_fin;  
- measure(6,jjj)=F_fin;
- measure(7,jjj)=P_fin;
- measure(8,jjj)=R_fin;
- measure(9,jjj)=lambda2;
+ measure(1,jjj) =ACC_fin;
+ measure(2,jjj) =NMI_fin;
+ measure(3,jjj) =purity_fin;
+ measure(4,jjj) =ARi_fin;
+ measure(5,jjj) =RIi_fin;  
+ measure(6,jjj) =F_fin;
+ measure(7,jjj) =P_fin;
+ measure(8,jjj) =R_fin;
+ measure(9,jjj) =lambda2;
  measure(10,jjj)=lambda3; 
  measure(11,jjj)=iter;
  measure(12,jjj)=total_time;
-save('20251208.mat','measure')
+ save('20251208.mat','measure')
 
 
